@@ -1,16 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
-import { joinPdfLines, paragraphAt } from './core.js'
 import { createHandler, translate, NIU_URL, authenticated, detectNiuSource } from './index.js'
-test('PDF wrapped lines normalized',()=>{
-  assert.equal(joinPdfLines('macro-\neconomic policy\n\n城投\n债券'),'macroeconomic policy\n\n城投债券')
-})
-test('click extracts adjacent lines but not the next paragraph',()=>{
-  const box=(textContent,top)=>({textContent,getBoundingClientRect:()=>({top,left:10,right:100,width:90,height:10})})
-  const a=[box('First line',10),box('second line',23),box('Different block',52)]
-  assert.equal(paragraphAt(a,a[0]),'First line second line')
-})
 test('uses only official HTTPS NiuTrans and sends the configured key with each bounded request',async()=>{
   const calls=[]
   const signal=new AbortController().signal
@@ -63,19 +54,16 @@ test('cross-origin and remote spoofing rejected',()=>{
   }
   assert.equal(authenticated({socket:{remoteAddress:'192.168.0.1'},headers},true),false)
 })
-test('HTTP serves local PDF engine, worker and only named assets; mocked translation',async()=>{
+test('HTTP rejects retired reader assets and still translates',async()=>{
   let callCount=0
   const handler=createHandler(async()=>{callCount++;return '测试译文'})
   const server=http.createServer(handler)
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
   const origin='http://127.0.0.1:'+server.address().port,loc=origin+'/dsh-local-pdf-translate/'
   try{
-    for(const filename of ['pdf.mjs','pdf.worker.mjs','core.js','viewer.css']){
-      const response=await fetch(loc+filename)
-      assert.equal(response.status,200)
-      assert.ok((await response.arrayBuffer()).byteLength>20)
+    for(const filename of ['pdf.mjs','pdf.worker.mjs','core.js','viewer.css','README.md']){
+      assert.equal((await fetch(loc+filename)).status,404)
     }
-    assert.equal((await fetch(loc+'README.md')).status,404)
     assert.equal(callCount,0)
     const payload={method:'POST',headers:{origin,'x-dsh-pdf-translate':'1','content-type':'application/json'},body:'{"text":"Test","target":"zh"}'}
     assert.equal((await fetch(loc+'translate',{...payload,headers:{...payload.headers,origin:'https://example.test'}})).status,403)

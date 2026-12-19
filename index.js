@@ -1,23 +1,10 @@
-import { createReadStream } from 'node:fs'
-import { stat,readFile } from 'node:fs/promises'
-import { createRequire } from 'node:module'
+import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { pipeline } from 'node:stream/promises'
 
 const base='/dsh-local-pdf-translate'
-const localDir=path.dirname(fileURLToPath(import.meta.url))
-const require=createRequire(import.meta.url)
-const pdfDir=path.dirname(require.resolve('pdfjs-dist/package.json'))
 export const inject=['webServer']
 export const MAX_TEXT=6000
 export const NIU_URL='https://api.niutrans.com/NiuTransServer/translation'
-const ext={'.mjs':'text/javascript; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.wasm':'application/wasm'}
-const asset=(name)=>{
-  if(name==='viewer.css'||name==='core.js')return path.join(localDir,name)
-  if(name==='pdf.mjs'||name==='pdf.worker.mjs')return path.join(pdfDir,'build',name.replace('.mjs','.min.mjs'))
-  if(/^(cmaps|standard_fonts|wasm|iccs)\/[a-zA-Z0-9_.-]+\.(bcmap|pfb|ttf|otf|wasm|js|mjs|icc)$/.test(name))return path.join(pdfDir,name)
-}
 function error(message,status){return Object.assign(new Error(message),{status})}
 async function readLocalKey(){
   if(!process.env.APPDATA)throw error('找不到 Translate 的本地设置。',503)
@@ -113,19 +100,7 @@ export function createHandler(perform=translate){
     const action=(req.url||'').split('?')[0].slice(base.length+1)
     const post=req.method==='POST'
     if(!authenticated(req,post))return json(res,403,{error:'仅支持 DSH 本机。'})
-    if(req.method==='GET'){
-      const file=asset(action)
-      if(!file)return json(res,404,{error:'未找到资源。'})
-      try{
-        const size=(await stat(file)).size
-        res.setHeader('Content-Type',ext[path.extname(file)]||'application/octet-stream')
-        res.setHeader('Content-Length',size)
-        res.setHeader('X-Content-Type-Options','nosniff')
-        res.setHeader('Cache-Control','no-cache')
-        await pipeline(createReadStream(file),res)
-      }catch{if(!res.headersSent&&!res.destroyed)json(res,404,{error:'未找到资源。'})}
-      return
-    }
+    if(req.method==='GET')return json(res,404,{error:'未找到资源。'})
     if(!post||action!=='translate')return json(res,405,{error:'不支持的操作。'})
     const size=Number(req.headers['content-length'])
     if(req.headers['content-length']!==undefined&&(!Number.isSafeInteger(size)||size<2||size>40000))return json(res,413,{error:'原文数据过长。'})

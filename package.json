@@ -1,9 +1,9 @@
 {
   "name": "@local/dsh-pdf-translate",
-  "version": "0.4.5",
+  "version": "0.4.6",
   "private": true,
   "type": "module",
-  "description": "DSH 内的本地 PDF 阅读与划词翻译",
+  "description": "DSH 默认 PDF 预览中的自动划词翻译",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js"
@@ -11,18 +11,13 @@
   "files": [
     "index.js",
     "client.js",
-    "core.js",
-    "viewer.css",
     "cordis.patch.yml",
     "README.md"
   ],
   "scripts": {
     "test": "node --test test.mjs",
-    "check": "node --check index.js && node --check client.js && node --check core.js",
+    "check": "node --check index.js && node --check client.js",
     "test:browser": "node --test browser-smoke.mjs"
-  },
-  "dependencies": {
-    "pdfjs-dist": "6.5.438"
   },
   "dsh": {
     "bundle": {
@@ -32,8 +27,7 @@
       "platform": "web",
       "immediately": true,
       "inject": [
-        "@deepseek-ai/dsh-client-ui-slots",
-        "@deepseek-ai/dsh-client-ui-workspace"
+        "@deepseek-ai/dsh-client-ui-slots"
       ]
     }
   },
